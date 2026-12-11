@@ -266,8 +266,11 @@ export const adminTrainersService = {
       const requireDemoSetting = await adminTrainersRepository.getSetting(
         'trainer.require_approved_demo_to_publish',
       );
+      const rawDemoVal = requireDemoSetting?.value as boolean | { enabled?: boolean; value?: boolean; isEnabled?: boolean; active?: boolean } | null;
       const requireDemo =
-        (requireDemoSetting?.value as { enabled?: boolean } | null)?.enabled ?? true;
+        typeof rawDemoVal === 'boolean'
+          ? rawDemoVal
+          : (rawDemoVal?.enabled ?? rawDemoVal?.value ?? rawDemoVal?.isEnabled ?? rawDemoVal?.active ?? true);
       const hasApprovedDemo = trainer.skills.some((s) =>
         s.demoVideos.some((d) => d.reviewStatus === ApprovalStatus.APPROVED),
       );
@@ -289,7 +292,7 @@ export const adminTrainersService = {
       if (trainer.skills.length === 0) {
         pendingChecklist.push('At least 1 Skill added');
       }
-      if ((!trainer.isPublished || requireDemo) && !hasApprovedDemo) {
+      if (requireDemo && !hasApprovedDemo) {
         pendingChecklist.push('At least 1 Admin-Approved Skill Demo');
       }
 
