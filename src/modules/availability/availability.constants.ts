@@ -1,0 +1,9 @@
+export const AVAILABILITY_CONSTANTS = {
+  PERMISSION_TRAINER_MANAGE: 'trainer.availability.manage',
+  PERMISSION_ADMIN_MANAGE: 'admin.availability.manage',
+
+  MAX_SLOT_GENERATION_DAYS: 90,
+  MIN_SESSION_MINUTES: 15,
+  MAX_SESSION_MINUTES: 480,
+  ALLOWED_SESSION_MINUTES: [30, 45, 60, 90, 120, 180] as const,
+} as const;

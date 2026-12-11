@@ -1,0 +1,3 @@
+export const APPLICANTS_DEFAULT_PAGE = 1;
+export const APPLICANTS_DEFAULT_LIMIT = 10;
+export const APPLICANTS_MAX_LIMIT = 50;
