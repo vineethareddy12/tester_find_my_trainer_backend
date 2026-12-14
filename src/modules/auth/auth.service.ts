@@ -10,6 +10,7 @@ import {
 } from '../../common/errors';
 import { generateOpaqueToken, hashToken, signAccessToken } from '../../common/utils/token.util';
 import { logger } from '../../common/services/logger.service';
+import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { emailService } from '../../integrations/email/email.service';
 import { AUTH_CONSTANTS, TRAINER_INVITE_PENDING_HASH } from './auth.constants';
