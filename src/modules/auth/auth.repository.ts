@@ -16,7 +16,16 @@ export const authRepository = {
       where: { id: userId },
       include: userWithRbacInclude,
     });
-    return user ? extractAuthUserModel(user) : null;
+    if (!user) return null;
+    const model = extractAuthUserModel(user);
+    const customRolesSetting = await prisma.platformSetting.findUnique({
+      where: { key: 'rbac.user_custom_roles' },
+    });
+    const customRoles = (customRolesSetting?.value ?? {}) as Record<string, string>;
+    if (customRoles[user.id]) {
+      model.roleName = customRoles[user.id];
+    }
+    return model;
   },
 
   async createUserWithRoleAndProfile(params: {

@@ -183,6 +183,13 @@ export const authService = {
     }
 
     const authUser = extractAuthUserModel(userRecord);
+    const customRolesSetting = await prisma.platformSetting.findUnique({
+      where: { key: 'rbac.user_custom_roles' },
+    });
+    const customRoles = (customRolesSetting?.value ?? {}) as Record<string, string>;
+    if (customRoles[userRecord.id]) {
+      authUser.roleName = customRoles[userRecord.id];
+    }
     return issueSessionTokens(authUser, {
       userAgent: payload.userAgent,
       ipAddress: payload.ipAddress,
