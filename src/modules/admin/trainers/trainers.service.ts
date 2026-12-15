@@ -292,6 +292,9 @@ export const adminTrainersService = {
       if (trainer.skills.length === 0) {
         pendingChecklist.push('At least 1 Skill added');
       }
+      if (!trainer.user.phone || !/^\d{10}$/.test(trainer.user.phone.trim())) {
+        pendingChecklist.push('Valid 10-digit Phone Number');
+      }
       if (requireDemo && !hasApprovedDemo) {
         pendingChecklist.push('At least 1 Admin-Approved Skill Demo');
       }
@@ -379,20 +382,29 @@ export const adminTrainersService = {
     );
     await recalculateProfileCompletion(id);
 
+    const isReschedule = trainer.interviewStatus === 'SCHEDULED';
     const formattedDate = scheduledAt.toLocaleString('en-IN', {
       dateStyle: 'medium',
       timeStyle: 'short',
       timeZone: 'Asia/Kolkata',
     });
+    const title = isReschedule ? 'Trainer Interview Rescheduled' : 'Trainer Interview Scheduled';
+    const message = `Your interview with ${interviewerName} is ${isReschedule ? 'rescheduled' : 'scheduled'} for ${formattedDate} (Asia/Kolkata).${interviewNotes ? ` Notes: ${interviewNotes}` : ''}`;
+
+    await emailService.send({
+      to: trainer.user.email,
+      subject: `${env.APP_NAME} — ${title}`,
+      html: `<p>Hello ${trainer.user.fullName},</p><p>${message}</p>`,
+      text: `Hello ${trainer.user.fullName}, ${message}`,
+    });
+
     await notificationsService.notifyUser({
       userId: trainer.userId,
       type: NotificationType.GENERAL,
-      title: 'Trainer Interview Scheduled',
-      message: `Your interview with ${interviewerName} is scheduled for ${formattedDate} (Asia/Kolkata).${interviewNotes ? ` Notes: ${interviewNotes}` : ''}`,
+      title,
+      message,
       link: '/trainer/dashboard',
-      email: trainer.user.email,
-      emailSubject: `${env.APP_NAME} — Trainer Interview Scheduled`,
-      sendEmail: true,
+      sendEmail: false,
     });
 
     return updated;
@@ -440,7 +452,7 @@ export const adminTrainersService = {
     if (!trainer) throw new NotFoundError('Trainer not found');
 
     if (trainer.interviewStatus !== 'COMPLETED' || trainer.interviewResult !== 'PASSED' ||
-        trainer.accountStatus !== TrainerAccountStatus.APPROVED || trainer.profileApprovalStatus !== ApprovalStatus.APPROVED) {
+      trainer.accountStatus !== TrainerAccountStatus.APPROVED || trainer.profileApprovalStatus !== ApprovalStatus.APPROVED) {
       throw new BadRequestError('Mark Ready requires a passed interview and both account and profile approvals.');
     }
     const updated = await adminTrainersRepository.markReadyForPublish(id, notes, adminUserId);
