@@ -43,7 +43,7 @@ export const workshopsService = {
       where: {
         isPublished: true,
         ...(filters.category && filters.category !== 'ALL' ? { category: filters.category } : {}),
-        ...(filters.mode && filters.mode !== 'ALL' ? { mode: filters.mode } : {}),
+        ...(filters.mode && filters.mode !== 'ALL' ? { mode: { contains: filters.mode, mode: 'insensitive' } } : {}),
         ...(filters.upcomingOnly ? { upcomingDate: { gte: new Date() } } : {}),
       },
       orderBy: [{ displayOrder: 'asc' }, { createdAt: 'desc' }],
