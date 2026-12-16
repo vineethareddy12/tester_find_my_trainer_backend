@@ -230,4 +230,105 @@ export const workshopsService = {
       },
     });
   },
+
+  parseDocumentText(rawText: string) {
+    const lines = rawText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !/^sample content/i.test(l) && !/^\d+$/.test(l) && !/^find my trainer$/i.test(l));
+
+    let title = '';
+    let category = '';
+    let duration = '';
+    let fee: number | null = null;
+    let upcomingDate = '';
+    let locationOrPlatform = '';
+    const shortDescLines: string[] = [];
+    const fullDescLines: string[] = [];
+    const curriculum: CurriculumModuleInput[] = [];
+    let currentMod: CurriculumModuleInput | null = null;
+    let section: 'header' | 'short' | 'full' | 'curriculum' | 'done' = 'header';
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+
+      if (/^2\.\s*short description/i.test(line)) { section = 'short'; continue; }
+      if (/^3\.\s*full description/i.test(line)) { section = 'full'; continue; }
+      if (/^4\.\s*curriculum modules/i.test(line)) { section = 'curriculum'; continue; }
+      if (/^5\.\s*workshop curriculum summary/i.test(line)) {
+        if (currentMod) { curriculum.push(currentMod); currentMod = null; }
+        section = 'done';
+        continue;
+      }
+
+      if (section === 'short') { shortDescLines.push(line); continue; }
+      if (section === 'full') { fullDescLines.push(line); continue; }
+      if (section === 'done') continue;
+
+      if (/^(?:workshop\s*)?title\s*[:\-–]?$/i.test(line) && lines[i + 1]) {
+        if (!title && !/^category$/i.test(lines[i + 1])) title = lines[++i];
+        continue;
+      }
+      if (/^title\s*[:\-–]\s*(.+)$/i.test(line)) {
+        title = line.replace(/^title\s*[:\-–]\s*/i, '').trim();
+        continue;
+      }
+      if (/^category\s*[:\-–]\s*(.+)$/i.test(line)) {
+        category = line.replace(/^category\s*[:\-–]\s*/i, '').trim();
+        continue;
+      }
+      if (/^duration\s*[:\-–]\s*(.+)$/i.test(line)) {
+        const val = line.replace(/^duration\s*[:\-–]\s*/i, '').trim();
+        if (currentMod) currentMod.duration = val;
+        else if (!duration) duration = val;
+        continue;
+      }
+      if (/^(?:fee|price)(?:\s*\([^)]*\))?\s*[:\-–]\s*(.+)$/i.test(line)) {
+        const num = line.replace(/[^0-9.]/g, '');
+        if (num) fee = Number(num);
+        continue;
+      }
+      if (/^location(?:\s+or\s+platform)?\s*[:\-–]\s*(.+)$/i.test(line)) {
+        locationOrPlatform = line.replace(/^location(?:\s+or\s+platform)?\s*[:\-–]\s*/i, '').trim();
+        continue;
+      }
+      if (/^\d{2}-\d{2}-\d{4}$/.test(line) && !upcomingDate) {
+        const [dd, mm, yyyy] = line.split('-');
+        upcomingDate = `${yyyy}-${mm}-${dd}`;
+        continue;
+      }
+
+      const modMatch = line.match(/^(?:module|unit|day|session)\s*\d+\s*[:\-–—]?\s*(.+)$/i);
+      if (modMatch) {
+        if (currentMod) curriculum.push(currentMod);
+        const rawTitle = modMatch[1].trim();
+        const durMatch = rawTitle.match(/\(([^)]*(?:hr|hour|day|min)[^)]*)\)\s*$/i);
+        currentMod = {
+          moduleTitle: durMatch ? rawTitle.replace(durMatch[0], '').trim() : rawTitle,
+          duration: durMatch ? durMatch[1].trim() : '',
+          topics: [],
+        };
+        continue;
+      }
+
+      if (currentMod) {
+        const topic = line.replace(/^[-•*▪◦\d.)]+\s*/, '').trim();
+        if (topic) currentMod.topics.push(topic);
+      }
+    }
+
+    if (currentMod) curriculum.push(currentMod);
+
+    return {
+      title: title || lines[0] || '',
+      category,
+      duration,
+      fee,
+      upcomingDate,
+      locationOrPlatform,
+      shortDescription: shortDescLines.join(' ').slice(0, 350),
+      fullDescription: fullDescLines.join('\n'),
+      curriculum,
+    };
+  },
 };

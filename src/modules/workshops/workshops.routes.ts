@@ -1,6 +1,11 @@
 import { Router } from 'express';
+import multer from 'multer';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const pdfParseMod = require('pdf-parse');
 import { authenticate } from '../../middleware/authenticate';
 import { workshopsService } from './workshops.service';
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 export const publicWorkshopsRouter = Router();
 
@@ -91,6 +96,32 @@ adminWorkshopsRouter.patch('/inquiries/:id', async (req, res, next) => {
   try {
     const data = await workshopsService.updateInquiry(req.params.id, req.body);
     res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminWorkshopsRouter.post('/extract-document', upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ success: false, message: 'No file uploaded' });
+      return;
+    }
+    let text = '';
+    if (req.file.mimetype === 'application/pdf' || req.file.originalname.toLowerCase().endsWith('.pdf')) {
+      if (typeof pdfParseMod === 'function') {
+        const parsed = await pdfParseMod(req.file.buffer);
+        text = parsed.text || '';
+      } else if (pdfParseMod?.PDFParse) {
+        const parser = new pdfParseMod.PDFParse({ data: req.file.buffer });
+        const result = await parser.getText();
+        text = result?.text || '';
+      }
+    } else {
+      text = req.file.buffer.toString('utf8');
+    }
+    const extracted = workshopsService.parseDocumentText(text);
+    res.json({ success: true, data: extracted });
   } catch (err) {
     next(err);
   }
