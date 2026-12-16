@@ -1187,3 +1187,49 @@ model DemoVideoVersion {
   @@index([demoId])
   @@map("demo_video_versions")
 }
+
+
+model Workshop {
+  id                 String            @id @default(uuid()) @db.Uuid
+  title              String
+  slug               String            @unique
+  category           String
+  shortDescription   String            @map("short_description")
+  fullDescription    String?           @map("full_description")
+  mode               String            @default("ONLINE")
+  duration           String
+  fee                Decimal?          @db.Decimal(10, 2)
+  currency           String            @default("INR")
+  upcomingDate       DateTime?         @map("upcoming_date") @db.Date
+  locationOrPlatform String?           @map("location_or_platform")
+  curriculumJson     Json?             @map("curriculum_json")
+  curriculumFileId   String?           @map("curriculum_file_id") @db.Uuid
+  isPublished        Boolean           @default(false) @map("is_published")
+  displayOrder       Int               @default(0) @map("display_order")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+  inquiries          WorkshopInquiry[]
+
+  @@index([isPublished, displayOrder])
+  @@map("workshops")
+}
+
+model WorkshopInquiry {
+  id                String   @id @default(uuid()) @db.Uuid
+  workshopId        String   @map("workshop_id") @db.Uuid
+  name              String
+  email             String
+  phone             String
+  organization      String?
+  participantsCount Int      @default(1) @map("participants_count")
+  message           String?
+  status            String   @default("NEW")
+  adminNotes        String?  @map("admin_notes")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  workshop Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@index([workshopId, status])
+  @@map("workshop_inquiries")
+}
